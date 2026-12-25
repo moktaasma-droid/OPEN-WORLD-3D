@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ABIR OPEN WORLD</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9ac7df;font-family:system-ui,Arial}canvas{display:block}
+#hud{position:fixed;inset:12px 12px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none;color:white;text-shadow:0 2px 5px #000;font-weight:800}
+.pill{background:#102638bb;border:1px solid #ffffff55;border-radius:14px;padding:9px 12px;backdrop-filter:blur(8px);font-size:12px}
+#help{position:fixed;left:12px;bottom:12px;max-width:54%;color:white;background:#102638bb;padding:10px 12px;border-radius:12px;font-size:11px;line-height:1.5}
+#controls{position:fixed;right:14px;bottom:18px;display:grid;grid-template-columns:54px 54px 54px;grid-template-rows:48px 48px;gap:6px}
+.ctrl{border:1px solid #ffffff80;border-radius:13px;background:#102638aa;color:white;font-size:18px;font-weight:900;touch-action:none}
+#switch{position:fixed;right:14px;top:62px;background:#102638dd;color:white;border:1px solid #ffffff66;border-radius:12px;padding:9px 12px;font-weight:700}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#102638;color:white;font-weight:800;z-index:5}
+#loading small{display:block;font-weight:400;text-align:center;margin-top:8px}
+@media(min-width:800px){#help{max-width:320px}#controls{opacity:.8}}
+</style></head><body>
+<div id="loading">ABIR OPEN WORLD<small>Loading your uploaded 3D world…</small></div>
+<div id="hud"><div class="pill">🌍 ABIR OPEN WORLD</div><div class="pill" id="status">Explorer • 0 km/h</div></div>
+<button id="switch">Switch: Character 1</button>
+<div id="help">Move: WASD / Arrow keys · Look: drag screen · Switch character: top button<br>Mobile: use arrow controls. The map already contains roads, houses, trees, railway and traffic props.</div>
+<div id="controls"><button class="ctrl" data-k="ArrowUp" style="grid-column:2">▲</button><button class="ctrl" data-k="ArrowLeft" style="grid-column:1;grid-row:2">◀</button><button class="ctrl" data-k="ArrowDown" style="grid-column:2;grid-row:2">▼</button><button class="ctrl" data-k="ArrowRight" style="grid-column:3;grid-row:2">▶</button></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+(()=>{
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ac7df);scene.fog=new THREE.Fog(0x9ac7df,260,1300);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,5000);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff4ff,0x536344,2.0));
+const sun=new THREE.DirectionalLight(0xfff0d7,2.4);sun.position.set(180,280,100);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const loader=new THREE.GLTFLoader();
+let world, bike; const keys={};let yaw=0, pitch=.25, speed=0, active=0;
+const player=new THREE.Group();scene.add(player);
+function mat(c){return new THREE.MeshStandardMaterial({color:c,roughness:.72})}
+function makePerson(shirt,pants){
+ const g=new THREE.Group(), torso=new THREE.Mesh(new THREE.CylinderGeometry(.28,.32,.78,10),mat(shirt));torso.position.y=1.12;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.22,14,12),mat(0xf0c49c));head.position.y=1.72;g.add(head);
+ for(const x of [-.13,.13]){let leg=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.58,8),mat(pants));leg.position.set(x,.48,0);g.add(leg)}
+ return g;
+}
+const p1=makePerson(0x167bb4,0x202c39),p2=makePerson(0xe5a12b,0x273c30);p1.position.set(4,0,3);p2.position.set(8,0,3);scene.add(p1,p2);
+function addNpc(x,z,color){const n=makePerson(color,0x303b48);n.position.set(x,0,z);n.userData.phase=Math.random()*6;scene.add(n);return n}
+const npcs=[];for(let i=0;i<22;i++)npcs.push(addNpc((Math.random()-.5)*150,(Math.random()-.5)*150,[0xc85d4a,0x328e71,0x8063bd,0xe0b34b][i%4]));
+function addAnimal(x,z,emoji,color){
+ const group=new THREE.Group();const body=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),mat(color));body.scale.set(1.25,.72,.72);body.position.y=.45;group.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.25,12,10),mat(color));head.position.set(.48,.65,0);group.add(head);
+ const tag=document.createElement('canvas');tag.width=128;tag.height=128;const c=tag.getContext('2d');c.font='90px serif';c.textAlign='center';c.fillText(emoji,64,92);
+ const tex=new THREE.CanvasTexture(tag),spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));spr.scale.set(1.1,1.1,1);spr.position.y=1.45;group.add(spr);group.position.set(x,0,z);scene.add(group);return group;
+}
+const animals=[];[['🐕',0xb77b43],['🐒',0x765039],['🐦‍⬛',0x262c34],['🦚',0x168e9b],['🐊',0x4e7d3d],['🐬',0x76b6d5]].forEach((a,i)=>animals.push(addAnimal(-35+i*13,12+(i%2)*9,a[0],a[1])));
+function makeCar(){
+ const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(2.1,.65,4.3),mat(0x1684c5));body.position.y=.72;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.72,2.1),new THREE.MeshStandardMaterial({color:0x263d4b,metalness:.35,roughness:.25}));cabin.position.set(0,1.36,-.15);g.add(cabin);
+ for(let x of [-1,1])for(let z of [-1.4,1.4]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.22,18),mat(0x17191d));w.rotation.z=Math.PI/2;w.position.set(x,.45,z);g.add(w)}
+ return g;
+}
+const car=makeCar();car.position.set(-5,0,4);scene.add(car);
+function addTree(x,z,kind=0){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,2,7),mat(0x765034));trunk.position.y=1;const crown=new THREE.Mesh(kind===2?new THREE.SphereGeometry(1.2,10,8):new THREE.ConeGeometry(1.25,3,8),mat([0x286d43,0x347e4b,0x2f8c75][kind]));crown.position.y=2.8;const t=new THREE.Group();t.add(trunk,crown);t.position.set(x,0,z);scene.add(t)
+}
+for(let i=0;i<65;i++){const a=i/65*Math.PI*2,r=85+(i%5)*9;addTree(Math.cos(a)*r,Math.sin(a)*r,i%3)}
+loader.load('AuroraGT.glb',g=>{world=g.scene;world.scale.setScalar(1);world.position.y=0;world.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(world);document.getElementById('loading').style.display='none';},undefined,e=>{document.querySelector('#loading small').textContent='World model failed to load. Use a local web server and keep GLB beside index.html.';console.error(e)});
+loader.load('jhor-155-bike.glb',g=>{bike=g.scene;bike.scale.set(2.5,2.5,2.5);bike.position.set(5,0,7);bike.rotation.y=Math.PI/2;scene.add(bike)});
+function key(k,on){keys[k]=on}
+addEventListener('keydown',e=>{key(e.key.toLowerCase(),true);key(e.key,true)});addEventListener('keyup',e=>{key(e.key.toLowerCase(),false);key(e.key,false)});
+document.querySelectorAll('.ctrl').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();key(k,true)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>key(k,false)))});
+document.getElementById('switch').onclick=()=>{active=1-active;document.getElementById('switch').textContent='Switch: Character '+(active+1)};
+let drag=false,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY});addEventListener('pointerup',()=>drag=false);addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-.15,Math.min(.8,pitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY}});
+let prev=performance.now();function animate(now){requestAnimationFrame(animate);let dt=Math.min(.04,(now-prev)/1000);prev=now;
+ const actor=active?p2:p1;const f=(keys.w||keys.ArrowUp?1:0)-(keys.s||keys.ArrowDown?1:0),s=(keys.a||keys.ArrowLeft?1:0)-(keys.d||keys.ArrowRight?1:0);
+ speed+=(f*18-speed*2.8)*dt;actor.rotation.y=Math.atan2(s,f||.0001);actor.position.x+=Math.sin(actor.rotation.y)*speed*dt;actor.position.z+=Math.cos(actor.rotation.y)*speed*dt;
+ const follow=actor.position;const dist=10;camera.position.set(follow.x+Math.sin(yaw)*dist,follow.y+5+pitch*5,follow.z+Math.cos(yaw)*dist);camera.lookAt(follow.x,follow.y+1,follow.z);
+ npcs.forEach((n,i)=>{n.position.x+=Math.sin(now*.00035+n.userData.phase)*dt*.8;n.position.z+=Math.cos(now*.00028+n.userData.phase)*dt*.8});
+ animals.forEach((a,i)=>{a.position.x+=Math.sin(now*.0003+i)*dt*.45});
+ document.getElementById('status').textContent='Explorer • '+Math.round(Math.abs(speed)*3.6)+' km/h';renderer.render(scene,camera)}
+requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script></body></html>
